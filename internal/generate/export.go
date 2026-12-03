@@ -237,12 +237,13 @@ func BuildDIYMethod(f *parser.InterfaceSet, s *QueryStructMeta, data []*Interfac
 // No one should use it directly in project
 func ParseStructRelationShip(relationship *schema.Relationships) []field.Relation {
 	cache := make(map[string][]field.Relation)
+	depth := relationDepth()
 	return append(append(append(append(
 		make([]field.Relation, 0, 4),
-		pullRelationShip(cache, relationship.HasOne)...),
-		pullRelationShip(cache, relationship.HasMany)...),
-		pullRelationShip(cache, relationship.BelongsTo)...),
-		pullRelationShip(cache, relationship.Many2Many)...,
+		pullRelationShip(cache, relationship.HasOne, depth)...),
+		pullRelationShip(cache, relationship.HasMany, depth)...),
+		pullRelationShip(cache, relationship.BelongsTo, depth)...),
+		pullRelationShip(cache, relationship.Many2Many, depth)...,
 	)
 }
 

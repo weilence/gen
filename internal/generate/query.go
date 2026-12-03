@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"gorm.io/gorm"
@@ -290,32 +291,51 @@ func isStructType(data reflect.Value) bool {
 		(data.Kind() == reflect.Ptr && data.Elem().Kind() == reflect.Struct)
 }
 
-func pullRelationShip(cache map[string][]field.Relation, relationships []*schema.Relationship) []field.Relation {
+var relationDepthLimit = -1
+
+// SetRelationDepth sets the maximum number of nested relation levels to emit.
+func SetRelationDepth(depth int) {
+	relationDepthLimit = depth
+}
+
+func relationDepth() int {
+	if relationDepthLimit < 0 {
+		return 1 << 30
+	}
+	return relationDepthLimit
+}
+
+func pullRelationShip(cache map[string][]field.Relation, relationships []*schema.Relationship, depth int) []field.Relation {
 	if len(relationships) == 0 {
 		return nil
 	}
-	result := make([]field.Relation, len(relationships))
+	result := make([]field.Relation, 0, len(relationships))
 
 	for _, relationship := range relationships {
+		if depth < 1 {
+			continue
+		}
+
 		varType := strings.TrimLeft(relationship.Field.FieldType.String(), "[]*")
-		_, ok := cache[varType]
+		cacheKey := varType
+		if relationDepthLimit >= 0 {
+			cacheKey += "|" + strconv.Itoa(depth)
+		}
+		_, ok := cache[cacheKey]
 		if !ok {
-			cache[varType] = []field.Relation{}
+			cache[cacheKey] = []field.Relation{}
 			childRelations := pullRelationShip(cache, append(append(append(append(
 				make([]*schema.Relationship, 0, 4),
 				relationship.FieldSchema.Relationships.BelongsTo...),
 				relationship.FieldSchema.Relationships.HasOne...),
 				relationship.FieldSchema.Relationships.HasMany...),
 				relationship.FieldSchema.Relationships.Many2Many...),
+				depth-1,
 			)
-			cache[varType] = childRelations
+			cache[cacheKey] = childRelations
 		}
-	}
-
-	for i, relationship := range relationships {
-		varType := strings.TrimLeft(relationship.Field.FieldType.String(), "[]*")
-		cached := cache[varType]
-		result[i] = *field.NewRelationWithType(field.RelationshipType(relationship.Type), relationship.Name, varType, cached...)
+		cached := cache[cacheKey]
+		result = append(result, *field.NewRelationWithType(field.RelationshipType(relationship.Type), relationship.Name, varType, cached...))
 	}
 	return result
 }

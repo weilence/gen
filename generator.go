@@ -687,6 +687,13 @@ func (g *Generator) getModelOutputPath() (outPath string, err error) {
 	return outPath + string(os.PathSeparator), nil
 }
 
+// RelationDepth caps nested relation generation at depth levels.
+// A depth of 1 generates direct relations only. Negative values restore the
+// default unlimited behavior.
+func RelationDepth(depth int) {
+	generate.SetRelationDepth(depth)
+}
+
 func (g *Generator) fillModelPkgPath(filePath string) {
 	pkgs, err := packages.Load(&packages.Config{
 		Mode: packages.NeedName,
